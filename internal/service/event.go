@@ -1051,6 +1051,8 @@ func sanitizeExportFilename(name string) string {
 	return name
 }
 
+const ErrCodeEventNotActive = "EVENT_NOT_ACTIVE"
+
 // returns (status, checkInTime, rowId (if duplication found), error)
 func (s *service) CheckCheckinStatus(ctx context.Context, eventId datatypes.UUID, participantRefId uint64, participantId datatypes.UUID, attendanceType string, orgCode *uint8, eventStartTime time.Time, eventEndTime time.Time) (string, *time.Time, *datatypes.UUID, *response.APIError) {
 	now := time.Now().UTC()
@@ -1092,7 +1094,11 @@ func (s *service) CheckCheckinStatus(ctx context.Context, eventId datatypes.UUID
 
 	// Cannot check in before the event has started, or after it has ended
 	if now.Before(eventStartTime.UTC()) || now.After(eventEndTime.UTC()) {
-		return string(dtoRes.FAIL), &now, nil, nil
+		return "", nil, nil, &response.APIError{
+			Code:    ErrCodeEventNotActive,
+			Message: "Event has not started or has already ended",
+			Status:  403,
+		}
 	}
 
 	return string(dtoRes.SUCCESS), &now, nil, nil

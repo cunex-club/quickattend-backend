@@ -57,6 +57,41 @@ func TestCheckCheckinStatusDuplicateKeepsOriginalTime(t *testing.T) {
 	}
 }
 
+func TestCheckCheckinStatusOutsideEventTime(t *testing.T) {
+	now := time.Now()
+	tests := []struct {
+		name           string
+		attendanceType entity.AttendanceType
+		allowAccess    bool
+		start, end     time.Time
+		wantCode       string
+		wantStatus     string
+	}{
+		{name: "not started yet", attendanceType: entity.AttendanceAll, start: now.Add(time.Hour), end: now.Add(2 * time.Hour), wantCode: ErrCodeEventNotActive},
+		{name: "already ended", attendanceType: entity.AttendanceAll, start: now.Add(-2 * time.Hour), end: now.Add(-time.Hour), wantCode: ErrCodeEventNotActive},
+		{name: "ended but participant not on whitelist reports no permission", attendanceType: entity.AttendanceWhitelist, allowAccess: false, start: now.Add(-2 * time.Hour), end: now.Add(-time.Hour), wantStatus: string(dtoRes.FAIL)},
+		{name: "ended but whitelisted participant reports not active", attendanceType: entity.AttendanceWhitelist, allowAccess: true, start: now.Add(-2 * time.Hour), end: now.Add(-time.Hour), wantCode: ErrCodeEventNotActive},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := newCheckinTestService(&fakeCheckinRepo{allowAccess: tt.allowAccess})
+			status, _, _, apiErr := svc.CheckCheckinStatus(context.Background(),
+				datatypes.UUID(uuid.New()), 7000000001, datatypes.UUID(uuid.New()), string(tt.attendanceType), nil, tt.start, tt.end)
+
+			if tt.wantCode != "" {
+				if apiErr == nil || apiErr.Code != tt.wantCode || apiErr.Status != 403 {
+					t.Fatalf("got status %q, error %+v; want 403 %s", status, apiErr, tt.wantCode)
+				}
+				return
+			}
+			if apiErr != nil || status != tt.wantStatus {
+				t.Fatalf("got status %q, error %+v; want status %q", status, apiErr, tt.wantStatus)
+			}
+		})
+	}
+}
+
 func TestCheckCheckinStatusNewParticipantUsesNow(t *testing.T) {
 	svc := newCheckinTestService(&fakeCheckinRepo{})
 
