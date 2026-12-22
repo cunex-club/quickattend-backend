@@ -441,7 +441,7 @@ func (r *repository) GetEventForCheckin(ctx context.Context, eventId datatypes.U
 	withCtx := r.db.WithContext(ctx)
 
 	var event entity.CheckinEventQuery
-	getEventErr := withCtx.Raw(`
+	tx := withCtx.Raw(`
 			SELECT e.start_time, e.end_time, e.attendence_type, e.allow_all_to_scan, e.revealed_fields,
 				(
 					SELECT (
@@ -454,9 +454,12 @@ func (r *repository) GetEventForCheckin(ctx context.Context, eventId datatypes.U
 			FROM events e
 			WHERE e.id = ?
 		`, eventId, userId, eventId, eventId).
-		Scan(&event).Error
-	if getEventErr != nil {
-		return nil, getEventErr
+		Scan(&event)
+	if tx.Error != nil {
+		return nil, tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return nil, gorm.ErrRecordNotFound
 	}
 
 	return &event, nil
