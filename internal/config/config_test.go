@@ -1,6 +1,10 @@
 package config
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/caarlos0/env/v10"
+)
 
 func TestQRCredentialsFallsBackToMainPair(t *testing.T) {
 	t.Parallel()
@@ -31,5 +35,27 @@ func TestQRCredentialsFallsBackToMainPair(t *testing.T) {
 		if gotID, gotSecret := partial.QRCredentials(); gotID != "id" || gotSecret != "secret" {
 			t.Errorf("QRCredentials() with a half-set override = (%q, %q), want the main pair", gotID, gotSecret)
 		}
+	}
+}
+
+func TestLLEProfileURLDefaultsToProductionAndCanBeOverridden(t *testing.T) {
+	t.Setenv("LLE_CLIENT_ID", "id")
+	t.Setenv("LLE_CLIENT_SECRET", "secret")
+
+	var defaults LLEConfig
+	if err := env.Parse(&defaults); err != nil {
+		t.Fatalf("env.Parse() error: %v", err)
+	}
+	if want := "https://culab-svc.azurewebsites.net/Service.svc/profile"; defaults.ProfileURL != want {
+		t.Fatalf("ProfileURL = %q, want default %q", defaults.ProfileURL, want)
+	}
+
+	t.Setenv("LLE_PROFILE_URL", "http://127.0.0.1:8001/profile")
+	var overridden LLEConfig
+	if err := env.Parse(&overridden); err != nil {
+		t.Fatalf("env.Parse() error: %v", err)
+	}
+	if want := "http://127.0.0.1:8001/profile"; overridden.ProfileURL != want {
+		t.Fatalf("ProfileURL = %q, want override %q", overridden.ProfileURL, want)
 	}
 }

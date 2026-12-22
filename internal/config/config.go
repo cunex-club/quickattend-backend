@@ -42,6 +42,7 @@ type LLEConfig struct {
 	// QRCodeInfoURL lets this be pointed at the UAT host for testing without
 	// touching real CU NEX data. Defaults to PROD to match existing behavior.
 	QRCodeInfoURL string `env:"LLE_QR_CODE_INFO_URL" envDefault:"https://culab-svc.azurewebsites.net/Service.svc/qrcodeinfo_for_all"`
+	ProfileURL    string `env:"LLE_PROFILE_URL" envDefault:"https://culab-svc.azurewebsites.net/Service.svc/profile"`
 }
 
 // QRCredentials returns the credentials to use for qrcodeinfo_for_all: the

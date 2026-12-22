@@ -106,7 +106,7 @@ func (s *service) VerifyCUNEXToken(token string, ctx context.Context) (*dtoRes.V
 		}
 	}
 
-	tokenValidationUrl := "https://culab-svc.azurewebsites.net/Service.svc/profile"
+	tokenValidationUrl := s.cfg.LLEConfig.ProfileURL
 
 	req, err := http.NewRequest("GET", tokenValidationUrl, nil)
 	if err != nil {
