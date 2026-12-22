@@ -1602,6 +1602,8 @@ func (s *service) CreateEvent(ctx context.Context, req dtoReq.CreateEventReq, us
 	return s.repo.Event.CreateEvent(ctx, payload)
 }
 
+var ErrUpdateEventForbidden = errors.New("Cannot update event; user is not owner or manager")
+
 func (s *service) UpdateEvent(ctx context.Context, id string, userId string, req dtoReq.UpdateEventReq) (*dtoRes.UpdateEventRes, error) {
 	idUUID, err := uuid.Parse(id)
 	if err != nil {
@@ -1617,7 +1619,7 @@ func (s *service) UpdateEvent(ctx context.Context, id string, userId string, req
 		return nil, err
 	}
 	if role == nil || (*role != string(entity.OWNER) && *role != string(entity.MANAGER)) {
-		return nil, errors.New("Cannot update event; user is not owner or manager")
+		return nil, ErrUpdateEventForbidden
 	}
 
 	endTime, err := s.repo.Event.GetEventEndTime(idUUID, ctx)
