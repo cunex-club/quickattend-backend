@@ -1104,6 +1104,10 @@ func (s *service) CheckCheckinStatus(ctx context.Context, eventId datatypes.UUID
 	return string(dtoRes.SUCCESS), &now, nil, nil
 }
 
+func canViewEventRoster(role *string) bool {
+	return role != nil && (*role == string(entity.OWNER) || *role == string(entity.MANAGER))
+}
+
 func (s *service) GetOneEventService(eventIdStr string, userIdStr string, ctx context.Context) (*dtoRes.GetOneEventRes, *response.APIError) {
 	eventIdErr := uuid.Validate(eventIdStr)
 	if eventIdErr != nil {
@@ -1145,9 +1149,10 @@ func (s *service) GetOneEventService(eventIdStr string, userIdStr string, ctx co
 	}
 
 	// Format each attribute
+	canViewRoster := canViewEventRoster(result.Role)
 
 	usersDTO := make([]dtoRes.GetOneEventUser, 0, len(result.EventUser))
-	if len(result.EventUser) > 0 {
+	if canViewRoster && len(result.EventUser) > 0 {
 		for _, user := range result.EventUser {
 			u := user.User
 			usersDTO = append(usersDTO, dtoRes.GetOneEventUser{
@@ -1167,7 +1172,7 @@ func (s *service) GetOneEventService(eventIdStr string, userIdStr string, ctx co
 	}
 
 	usersPendingDTO := make([]dtoRes.GetOneEventUserPending, 0, len(result.EventUserPending))
-	if len(result.EventUserPending) > 0 {
+	if canViewRoster && len(result.EventUserPending) > 0 {
 		for _, user := range result.EventUserPending {
 			usersPendingDTO = append(usersPendingDTO, dtoRes.GetOneEventUserPending{
 				RefID: s.FormatRefIdToStr(user.UserRefID),
@@ -1197,7 +1202,7 @@ func (s *service) GetOneEventService(eventIdStr string, userIdStr string, ctx co
 	}
 
 	whitelistDTO := make([]dtoRes.GetOneEventWhitelist, 0, len(result.EventWhitelist))
-	if len(result.EventWhitelist) > 0 {
+	if canViewRoster && len(result.EventWhitelist) > 0 {
 		for _, wl := range result.EventWhitelist {
 			wlUser := wl.User
 			whitelistDTO = append(whitelistDTO, dtoRes.GetOneEventWhitelist{
@@ -1216,7 +1221,7 @@ func (s *service) GetOneEventService(eventIdStr string, userIdStr string, ctx co
 	}
 
 	whitelistPendingDTO := make([]dtoRes.GetOneEventWhitelistPending, 0, len(result.EventWhitelistPending))
-	if len(result.EventWhitelistPending) > 0 {
+	if canViewRoster && len(result.EventWhitelistPending) > 0 {
 		for _, wl := range result.EventWhitelistPending {
 			whitelistPendingDTO = append(whitelistPendingDTO, dtoRes.GetOneEventWhitelistPending{
 				RefID: s.FormatRefIdToStr(wl.AttendeeRefID),

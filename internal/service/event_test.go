@@ -120,3 +120,26 @@ func TestBuildParticipantWorkbookHandlesNullStaffFields(t *testing.T) {
 		t.Fatalf("unexpected export row: %#v", rows[1])
 	}
 }
+
+func TestCanViewEventRoster(t *testing.T) {
+	t.Parallel()
+
+	role := func(r string) *string { return &r }
+	cases := []struct {
+		name string
+		role *string
+		want bool
+	}{
+		{"owner", role(string(entity.OWNER)), true},
+		{"manager", role(string(entity.MANAGER)), true},
+		{"staff", role(string(entity.STAFF)), false},
+		{"no role", nil, false},
+		{"empty role", role(""), false},
+		{"lowercase owner", role("owner"), false},
+	}
+	for _, tc := range cases {
+		if got := canViewEventRoster(tc.role); got != tc.want {
+			t.Errorf("canViewEventRoster(%s) = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
