@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"net/url"
 
 	"github.com/cunex-club/quickattend-backend/internal/infrastructure/http/response"
 	"github.com/cunex-club/quickattend-backend/internal/service"
@@ -110,8 +111,15 @@ func (h *Handler) Comment(c *fiber.Ctx) error {
 	return nil
 }
 
+func decodeQRCodeParam(raw string) (string, error) {
+	return url.PathUnescape(raw)
+}
+
 func (h *Handler) PostParticipantHandler(c *fiber.Ctx) error {
-	code := c.Params("qrcode")
+	code, decodeErr := decodeQRCodeParam(c.Params("qrcode"))
+	if decodeErr != nil {
+		return response.SendError(c, 400, "INVALID_QR", "Malformed URL encoding in 'qrcode'")
+	}
 	userId := c.Locals("user_id").(string)
 
 	var reqBody dtoReq.PostParticipantReqBody
