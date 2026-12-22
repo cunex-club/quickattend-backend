@@ -542,9 +542,17 @@ func (r *repository) CheckEventAccess(ctx context.Context, orgCode *uint8, refID
 func (r *repository) InsertScanRecord(ctx context.Context, record *entity.EventParticipants) (*datatypes.UUID, error) {
 	withCtx := r.db.WithContext(ctx)
 
-	insertErr := withCtx.Model(&entity.EventParticipants{}).Create(record).Error
-	if insertErr != nil {
-		return nil, insertErr
+	tx := withCtx.Model(&entity.EventParticipants{}).
+		Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "event_id"}, {Name: "participant_id"}},
+			DoNothing: true,
+		}).
+		Create(record)
+	if tx.Error != nil {
+		return nil, tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return nil, entity.ErrAlreadyCheckedIn
 	}
 
 	return &record.ID, nil

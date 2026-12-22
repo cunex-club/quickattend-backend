@@ -758,6 +758,24 @@ func (s *service) PostParticipantService(code string, eventId string, userId str
 			ScannerID:        &userIdUuid,
 		}
 		rowIdInsert, insertErr := s.repo.Event.InsertScanRecord(ctx, &scanRecord)
+		if errors.Is(insertErr, entity.ErrAlreadyCheckedIn) {
+			s.logger.Info().
+				Uint64("participant ref_id", refIdUInt).
+				Msg("concurrent scan already checked this participant in; answering duplicate")
+			existingRowId, lookupErr := s.repo.Event.CheckEventParticipation(ctx, eventIdUuid, user.ID)
+			if lookupErr != nil || existingRowId == nil {
+				s.logger.Error().Err(lookupErr).
+					Uint64("participant ref_id", refIdUInt).
+					Msg("failed to load check-in row after insert conflict")
+				return nil, &response.APIError{
+					Code:    response.ErrInternalError,
+					Message: "Internal DB error",
+					Status:  500,
+				}
+			}
+			status = string(dtoRes.DUPLICATE)
+			rowIdInsert, insertErr = existingRowId, nil
+		}
 		if insertErr != nil {
 			s.logger.Error().Err(insertErr).
 				Uint64("participant ref_id", refIdUInt).
