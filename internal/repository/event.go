@@ -385,7 +385,7 @@ func (r *repository) GetDiscoveryEvents(args *GetEventsArguments) (*[]entity.Get
 		) AND NOT EXISTS (
 			SELECT 1 FROM event_participants ep WHERE ep.event_id = e.id
 			AND ep.participant_id = ?
-		)`, args.UserID, args.UserID)
+		) AND e.end_time >= NOW()`, args.UserID, args.UserID)
 
 	if args.Search != "" {
 		searchQuery := fmt.Sprintf("%%%s%%", args.Search)
