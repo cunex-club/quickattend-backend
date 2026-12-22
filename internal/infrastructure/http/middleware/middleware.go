@@ -79,7 +79,7 @@ func (m *Middleware) RequestLogger() fiber.Handler {
 		e := evt.
 			Str("request_id", rid).
 			Str("method", c.Method()).
-			Str("path", c.Path()).
+			Str("path", c.Route().Path).
 			Int("status", status).
 			Dur("latency", latency).
 			Str("ip", c.IP())

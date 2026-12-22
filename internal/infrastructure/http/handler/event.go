@@ -241,6 +241,9 @@ func (h *Handler) UpdateEvent(c *fiber.Ctx) error {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return response.SendError(c, fiber.StatusNotFound, response.ErrNotFound, "not found")
 		}
+		if errors.Is(err, service.ErrUpdateEventForbidden) {
+			return response.SendError(c, fiber.StatusForbidden, response.ErrForbidden, err.Error())
+		}
 		return response.SendError(c, fiber.StatusBadRequest, response.ErrValidation, err.Error())
 	}
 	return response.OK(c, res)
