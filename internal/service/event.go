@@ -762,7 +762,7 @@ func (s *service) PostParticipantService(code string, eventId string, userId str
 			s.logger.Info().
 				Uint64("participant ref_id", refIdUInt).
 				Msg("concurrent scan already checked this participant in; answering duplicate")
-			existingRowId, lookupErr := s.repo.Event.CheckEventParticipation(ctx, eventIdUuid, user.ID)
+			existingRowId, existingScannedAt, lookupErr := s.repo.Event.CheckEventParticipation(ctx, eventIdUuid, user.ID)
 			if lookupErr != nil || existingRowId == nil {
 				s.logger.Error().Err(lookupErr).
 					Uint64("participant ref_id", refIdUInt).
@@ -774,6 +774,7 @@ func (s *service) PostParticipantService(code string, eventId string, userId str
 				}
 			}
 			status = string(dtoRes.DUPLICATE)
+			checkinTime = existingScannedAt
 			rowIdInsert, insertErr = existingRowId, nil
 		}
 		if insertErr != nil {
@@ -1055,7 +1056,7 @@ func (s *service) CheckCheckinStatus(ctx context.Context, eventId datatypes.UUID
 	now := time.Now().UTC()
 
 	// Must check if already checked in, regardless of attendance type
-	rowId, err := s.repo.Event.CheckEventParticipation(ctx, eventId, participantId)
+	rowId, scannedAt, err := s.repo.Event.CheckEventParticipation(ctx, eventId, participantId)
 	if err != nil && err != gorm.ErrRecordNotFound {
 		s.logger.Error().Err(err).
 			Str("participant id", participantId.String()).
@@ -1067,7 +1068,7 @@ func (s *service) CheckCheckinStatus(ctx context.Context, eventId datatypes.UUID
 		}
 	}
 	if rowId != nil {
-		return string(dtoRes.DUPLICATE), &now, rowId, nil
+		return string(dtoRes.DUPLICATE), scannedAt, rowId, nil
 	}
 
 	// If FACULTIES or WHITELIST, must check for access

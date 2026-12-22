@@ -32,7 +32,7 @@ type EventRepository interface {
 	// For POST participant/:qrcode. Get necessary event details for checking
 	GetEventForCheckin(ctx context.Context, eventId datatypes.UUID, userId datatypes.UUID) (event *entity.CheckinEventQuery, err error)
 	// Check if user has already checked in to the event
-	CheckEventParticipation(ctx context.Context, eventId datatypes.UUID, participantID datatypes.UUID) (rowId *datatypes.UUID, err error)
+	CheckEventParticipation(ctx context.Context, eventId datatypes.UUID, participantID datatypes.UUID) (rowId *datatypes.UUID, scannedAt *time.Time, err error)
 	// Check if user is in whitelist / allowed org or faculty of the event
 	CheckEventAccess(ctx context.Context, orgCode *uint8, refID uint64, attendanceType string, eventId datatypes.UUID) (allow bool, err error)
 	InsertScanRecord(ctx context.Context, record *entity.EventParticipants) (rowId *datatypes.UUID, err error)
@@ -465,31 +465,35 @@ func (r *repository) GetEventForCheckin(ctx context.Context, eventId datatypes.U
 	return &event, nil
 }
 
-func (r *repository) CheckEventParticipation(ctx context.Context, eventId datatypes.UUID, participantID datatypes.UUID) (*datatypes.UUID, error) {
+func (r *repository) CheckEventParticipation(ctx context.Context, eventId datatypes.UUID, participantID datatypes.UUID) (*datatypes.UUID, *time.Time, error) {
 	withCtx := r.db.WithContext(ctx)
 
-	var rowIdStr string
-	tx := withCtx.Model(&entity.EventParticipants{}).Select("id").
+	var row struct {
+		ID               string    `gorm:"column:id"`
+		ScannedTimestamp time.Time `gorm:"column:scanned_timestamp"`
+	}
+	tx := withCtx.Model(&entity.EventParticipants{}).Select("id", "scanned_timestamp").
 		Where("event_id = ?", eventId).
 		Where("participant_id = ?", participantID).
-		Scan(&rowIdStr)
+		Scan(&row)
 	if tx.Error != nil {
-		return nil, tx.Error
+		return nil, nil, tx.Error
 	}
 
 	if tx.RowsAffected == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	// parse string to datatypes.UUID
-	parsed, err := uuid.Parse(rowIdStr)
+	parsed, err := uuid.Parse(row.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	b := make([]byte, 16)
 	copy(b, parsed[:])
 	rowId := datatypes.UUID(b)
-	return &rowId, nil
+	scannedAt := row.ScannedTimestamp.UTC()
+	return &rowId, &scannedAt, nil
 }
 
 func (r *repository) CheckEventAccess(ctx context.Context, orgCode *uint8, refID uint64, attendanceType string, eventId datatypes.UUID) (bool, error) {
