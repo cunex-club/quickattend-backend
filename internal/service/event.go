@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -382,6 +383,23 @@ func (s *service) DuplicateById(Req dtoReq.DuplicateEventReq, eventIDStr string,
 			Code:    response.ErrBadRequest,
 			Status:  400,
 			Message: err.Error(),
+		}
+	}
+
+	if err := validateCoordinates(Req.LocationLat, Req.LocationLong); err != nil {
+		return nil, &response.APIError{
+			Code:    response.ErrBadRequest,
+			Status:  400,
+			Message: err.Error(),
+		}
+	}
+	if Req.EvaluationForm != nil {
+		if err := validateEvaluationForm(*Req.EvaluationForm); err != nil {
+			return nil, &response.APIError{
+				Code:    response.ErrBadRequest,
+				Status:  400,
+				Message: err.Error(),
+			}
 		}
 	}
 
@@ -1705,6 +1723,13 @@ func buildCreateOrUpdatePayload(req dtoReq.CreateEventReq) (entity.CreateEventPa
 		return entity.CreateEventPayload{}, err
 	}
 
+	if err := validateCoordinates(req.LocationLat, req.LocationLong); err != nil {
+		return entity.CreateEventPayload{}, err
+	}
+	if err := validateEvaluationForm(req.EvaluationForm); err != nil {
+		return entity.CreateEventPayload{}, err
+	}
+
 	// Point.X is longitude and Point.Y is latitude everywhere else in this
 	// codebase (see DuplicateById and the read-back in GetOneEventService) —
 	// keep create/update consistent with that convention.
@@ -1764,10 +1789,13 @@ func buildEventUsersInput(in []dtoReq.ManagerStaffReq) ([]entity.EventUserInput,
 	seenRole := make(map[uint64]string, len(in)) // ref_id -> role string
 	ownerCount := 0
 
-	for _, m := range in {
+	for i, m := range in {
 		r, err := entity.ParseRole(m.Role)
 		if err != nil {
 			return nil, err
+		}
+		if r != entity.OWNER && !isValidPersonRefID(m.RefID) {
+			return nil, fmt.Errorf("managers_and_staff[%d].ref_id must be an 8-digit staff ID or a 10-digit student ID", i)
 		}
 
 		rs := string(r)
@@ -1873,10 +1901,13 @@ func buildAttendanceTargets(at entity.AttendanceType, attendee []any) ([]entity.
 			return nil, nil, fmt.Errorf("attendee is required")
 		}
 		out := make([]entity.EventWhitelist, 0, len(attendee))
-		for _, v := range attendee {
+		for i, v := range attendee {
 			ref, err := anyToUint64(v)
 			if err != nil {
-				return nil, nil, err
+				return nil, nil, fmt.Errorf("attendee[%d] %w", i, err)
+			}
+			if !isValidPersonRefID(ref) {
+				return nil, nil, fmt.Errorf("attendee[%d] must be an 8-digit staff ID or a 10-digit student ID", i)
 			}
 			out = append(out, entity.EventWhitelist{AttendeeRefID: ref})
 		}
@@ -1887,12 +1918,15 @@ func buildAttendanceTargets(at entity.AttendanceType, attendee []any) ([]entity.
 			return nil, nil, fmt.Errorf("attendee is required")
 		}
 		out := make([]entity.EventAllowedFaculties, 0, len(attendee))
-		for _, v := range attendee {
-			fno, err := anyToUint8(v)
+		for i, v := range attendee {
+			fno, err := anyToUint64(v)
 			if err != nil {
-				return nil, nil, err
+				return nil, nil, fmt.Errorf("attendee[%d] %w", i, err)
 			}
-			out = append(out, entity.EventAllowedFaculties{FacultyNO: fno})
+			if err := validateFacultyNo(fno); err != nil {
+				return nil, nil, fmt.Errorf("attendee[%d] %w", i, err)
+			}
+			out = append(out, entity.EventAllowedFaculties{FacultyNO: uint8(fno)})
 		}
 		return nil, out, nil
 
@@ -1901,6 +1935,8 @@ func buildAttendanceTargets(at entity.AttendanceType, attendee []any) ([]entity.
 	}
 }
 
+var errNotWholeNumber = errors.New("must be a whole number")
+
 // anyToUint64 converts JSON number/string into uint64.
 func anyToUint64(v any) (uint64, error) {
 	switch x := v.(type) {
@@ -1908,40 +1944,28 @@ func anyToUint64(v any) (uint64, error) {
 		return x, nil
 	case int:
 		if x < 0 {
-			return 0, fmt.Errorf("invalid number")
+			return 0, errNotWholeNumber
 		}
 		return uint64(x), nil
 	case int64:
 		if x < 0 {
-			return 0, fmt.Errorf("invalid number")
+			return 0, errNotWholeNumber
 		}
 		return uint64(x), nil
 	case float64:
-		if x < 0 {
-			return 0, fmt.Errorf("invalid number")
+		if x < 0 || x != math.Trunc(x) || x >= math.MaxUint64 {
+			return 0, errNotWholeNumber
 		}
 		return uint64(x), nil
 	case string:
 		u, err := strconv.ParseUint(strings.TrimSpace(x), 10, 64)
 		if err != nil {
-			return 0, err
+			return 0, errNotWholeNumber
 		}
 		return u, nil
 	default:
-		return 0, fmt.Errorf("invalid type: %T", v)
+		return 0, errNotWholeNumber
 	}
-}
-
-// anyToUint8 converts JSON number/string into uint8.
-func anyToUint8(v any) (uint8, error) {
-	u, err := anyToUint64(v)
-	if err != nil {
-		return 0, err
-	}
-	if u > 255 {
-		return 0, fmt.Errorf("out of range")
-	}
-	return uint8(u), nil
 }
 
 // POST /events helper function.
