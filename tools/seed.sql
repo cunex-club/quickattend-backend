@@ -1,5 +1,10 @@
 BEGIN;
 
+CREATE FUNCTION pg_temp.bkk_day(offset_days int, hhmm text) RETURNS timestamptz
+LANGUAGE sql STABLE AS $$
+  SELECT (date_trunc('day', NOW() AT TIME ZONE 'Asia/Bangkok') + make_interval(days => offset_days) + hhmm::interval) AT TIME ZONE 'Asia/Bangkok'
+$$;
+
 -- =========================
 -- USERS
 -- =========================
@@ -26,8 +31,8 @@ VALUES
   'Open Tech Talk',
   'Engineering Club',
   'Public tech sharing session',
-  NOW() - INTERVAL '1 day',
-  NOW() + INTERVAL '1 day',
+  pg_temp.bkk_day(0, '00:00'),
+  pg_temp.bkk_day(0, '23:59'),
   'Main Hall',
   POINT(100.5018, 13.7563),
   'ALL',
@@ -41,8 +46,8 @@ VALUES
   'Closed Tech Talk',
   'Engineering Club',
   'Public tech sharing session',
-  NOW() - INTERVAL '1 hour',
-  NOW() + INTERVAL '1 hour',
+  pg_temp.bkk_day(0, '00:00'),
+  pg_temp.bkk_day(0, '23:59'),
   'Main Hall',
   POINT(100.5018, 13.7563),
   'ALL',
@@ -57,8 +62,8 @@ VALUES
   'VIP Strategy Meeting',
   'Board Office',
   'Invitation-only meeting',
-  NOW(),
-  NOW() + INTERVAL '3 hours',
+  pg_temp.bkk_day(0, '00:00'),
+  pg_temp.bkk_day(0, '23:59'),
   'Meeting Room A',
   POINT(100.5030, 13.7570),
   'WHITELIST',
@@ -73,8 +78,8 @@ VALUES
   'Faculty Research Day',
   'Academic Affairs',
   'Research presentations by faculty',
-  NOW() + INTERVAL '2 days',
-  NOW() + INTERVAL '3 days',
+  pg_temp.bkk_day(2, '09:00'),
+  pg_temp.bkk_day(2, '17:00'),
   'Conference Center',
   POINT(100.5040, 13.7580),
   'FACULTIES',
@@ -115,8 +120,8 @@ VALUES
 -- =========================
 INSERT INTO event_allowed_faculties (event_id, faculty_no)
 VALUES
-  ('cccccccc-cccc-cccc-cccc-cccccccccccc', 10),
-  ('cccccccc-cccc-cccc-cccc-cccccccccccc', 20),
+  ('cccccccc-cccc-cccc-cccc-cccccccccccc', 21),
+  ('cccccccc-cccc-cccc-cccc-cccccccccccc', 23),
   ('cccccccc-cccc-cccc-cccc-cccccccccccc', 30);
 
 -- =========================
@@ -128,30 +133,30 @@ VALUES
   (
   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
   'Opening Session',
-  NOW() - INTERVAL '1 hour',
-  NOW()
+  pg_temp.bkk_day(0, '12:00') - INTERVAL '1 hour',
+  pg_temp.bkk_day(0, '12:00')
   ),
   (
   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
   'Tech Sharing',
-  NOW(),
-  NOW() + INTERVAL '2 hours'
+  pg_temp.bkk_day(0, '12:00'),
+  pg_temp.bkk_day(0, '12:00') + INTERVAL '2 hours'
   ),
 
   -- VIP Strategy
   (
   'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
   'Confidential Discussion',
-  NOW(),
-  NOW() + INTERVAL '3 hours'
+  pg_temp.bkk_day(0, '12:00'),
+  pg_temp.bkk_day(0, '12:00') + INTERVAL '3 hours'
   ),
 
   -- Faculty Day
   (
   'cccccccc-cccc-cccc-cccc-cccccccccccc',
   'Poster Presentation',
-  NOW() + INTERVAL '2 days',
-  NOW() + INTERVAL '2 days 4 hours'
+  pg_temp.bkk_day(0, '09:00') + INTERVAL '2 days',
+  pg_temp.bkk_day(0, '09:00') + INTERVAL '2 days 4 hours'
   );
 
 -- =========================
@@ -171,7 +176,7 @@ VALUES
   -- Checked in, no comment
   (
   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-  NOW() - INTERVAL '10 minutes',
+  pg_temp.bkk_day(0, '12:00') - INTERVAL '10 minutes',
   NULL,
   NULL,
   '22222222-2222-2222-2222-222222222222',
@@ -183,8 +188,8 @@ VALUES
   -- Checked in + comment
   (
   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-  NOW() - INTERVAL '30 minutes',
-  NOW() - INTERVAL '25 minutes',
+  pg_temp.bkk_day(0, '12:00') - INTERVAL '30 minutes',
+  pg_temp.bkk_day(0, '12:00') - INTERVAL '25 minutes',
   'Arrived early',
   '33333333-3333-3333-3333-333333333333',
   'Engineering Faculty',
@@ -195,8 +200,8 @@ VALUES
   -- VIP whitelist attendee (checked in + comment)
   (
   'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-  NOW() - INTERVAL '5 minutes',
-  NOW() - INTERVAL '3 minutes',
+  pg_temp.bkk_day(0, '12:00') - INTERVAL '5 minutes',
+  pg_temp.bkk_day(0, '12:00') - INTERVAL '3 minutes',
   'VIP guest',
   '11111111-1111-1111-1111-111111111111',
   'Board Office',
@@ -207,8 +212,8 @@ VALUES
   -- Faculty-based attendee (checked in + comment)
   (
   'cccccccc-cccc-cccc-cccc-cccccccccccc',
-  NOW() + INTERVAL '2 days 10 minutes',
-  NOW() + INTERVAL '2 days 12 minutes',
+  pg_temp.bkk_day(0, '09:00') + INTERVAL '2 days 10 minutes',
+  pg_temp.bkk_day(0, '09:00') + INTERVAL '2 days 12 minutes',
   'Late arrival',
   '55555555-5555-5555-5555-555555555555',
   'Science Faculty',
@@ -228,13 +233,13 @@ WITH user_111_events AS (
       'Past event ' || i || ' of user 111' AS name,
       'team 123' AS organizer,
       'Auto gen past event' AS description,
-      NOW() - INTERVAL '2 hours' AS start_time,
-      NOW() - INTERVAL '1 hour' AS end_time,
+      pg_temp.bkk_day(-1, '11:00') - INTERVAL '2 hours' AS start_time,
+      pg_temp.bkk_day(-1, '11:00') - INTERVAL '1 hour' AS end_time,
       'sjdkncdk' AS location,
       POINT(100.5050, 13.10) AS location_point,
       'ALL'::attendence_type AS attendence_type,
       TRUE AS allow_all_to_scan,
-      'https eval ' || i AS evaluation_form,
+      'https://forms.example.com/past-' || i AS evaluation_form,
       ARRAY['NAME', 'REFID', 'PHOTO']::participant_data[] AS revealed_fields,
       i AS sort_order
   FROM generate_series(1, 7) AS i
@@ -244,8 +249,8 @@ WITH user_111_events AS (
       'Discovery event ' || i || ' for user 111' AS name,
       'dept xyz' AS organizer,
       'Auto gen discovery event' AS description,
-      NOW() - INTERVAL '1 hour' AS start_time,
-      NOW() + INTERVAL '2 hours' AS end_time,
+      pg_temp.bkk_day(0, '00:00') AS start_time,
+      pg_temp.bkk_day(0, '23:59') AS end_time,
       'building xyz' AS location,
       POINT(101, 13.668) AS location_point,
       'ALL'::attendence_type AS attendence_type,
@@ -330,57 +335,57 @@ agenda_inserted AS (
   SELECT
     id,
     'slot 1',
-    NOW() - INTERVAL '2 hours',
-    NOW() - INTERVAL '1 hour 30 minutes'
+    pg_temp.bkk_day(-1, '11:00') - INTERVAL '2 hours',
+    pg_temp.bkk_day(-1, '11:00') - INTERVAL '1 hour 30 minutes'
   FROM user_111_events_with_rn WHERE rn IN (1, 2, 3, 4, 5)
   UNION ALL
   SELECT
     id,
     'slot 2',
-    NOW() - INTERVAL '1 hour 30 minutes',
-    NOW() - INTERVAL '1 hour'
+    pg_temp.bkk_day(-1, '11:00') - INTERVAL '1 hour 30 minutes',
+    pg_temp.bkk_day(-1, '11:00') - INTERVAL '1 hour'
   FROM user_111_events_with_rn WHERE rn IN (1, 2, 3, 4, 5)
   UNION ALL
   SELECT
     id,
     'six seven 1',
-    NOW() - INTERVAL '2 hours',
-    NOW() - INTERVAL '1 hour 45 minutes'
+    pg_temp.bkk_day(-1, '11:00') - INTERVAL '2 hours',
+    pg_temp.bkk_day(-1, '11:00') - INTERVAL '1 hour 45 minutes'
   FROM user_111_events_with_rn WHERE rn IN (6, 7)
   UNION ALL
   SELECT
     id,
     'six seven 2',
-    NOW() - INTERVAL '1 hour 45 minutes',
-    NOW() - INTERVAL '1 hour 30 minutes'
+    pg_temp.bkk_day(-1, '11:00') - INTERVAL '1 hour 45 minutes',
+    pg_temp.bkk_day(-1, '11:00') - INTERVAL '1 hour 30 minutes'
   FROM user_111_events_with_rn WHERE rn IN (6, 7)
   UNION ALL
   SELECT
     id,
     'six seven 3',
-    NOW() - INTERVAL '1 hour 30 minutes',
-    NOW() - INTERVAL '1 hour'
+    pg_temp.bkk_day(-1, '11:00') - INTERVAL '1 hour 30 minutes',
+    pg_temp.bkk_day(-1, '11:00') - INTERVAL '1 hour'
   FROM user_111_events_with_rn WHERE rn IN (6, 7)
   UNION ALL
   SELECT
     id,
     'opening',
-    NOW() - INTERVAL '1 hour',
-    NOW() - INTERVAL '30 minutes'
+    pg_temp.bkk_day(0, '12:00') - INTERVAL '1 hour',
+    pg_temp.bkk_day(0, '12:00') - INTERVAL '30 minutes'
   FROM user_111_events_with_rn WHERE rn IN (8, 9, 10, 11, 12, 13, 14)
   UNION ALL
   SELECT
     id,
     'something',
-    NOW() - INTERVAL '30 minutes',
-    NOW() + INTERVAL '1 hour 30 minutes'
+    pg_temp.bkk_day(0, '12:00') - INTERVAL '30 minutes',
+    pg_temp.bkk_day(0, '12:00') + INTERVAL '1 hour 30 minutes'
   FROM user_111_events_with_rn WHERE rn IN (8, 9, 10, 11, 12, 13, 14)
   UNION ALL
   SELECT
     id,
     'closing',
-    NOW() + INTERVAL '1 hour 30 minutes',
-    NOW() + INTERVAL '2 hours'
+    pg_temp.bkk_day(0, '12:00') + INTERVAL '1 hour 30 minutes',
+    pg_temp.bkk_day(0, '12:00') + INTERVAL '2 hours'
   FROM user_111_events_with_rn WHERE rn IN (8, 9, 10, 11, 12, 13, 14)
 )
 
@@ -398,7 +403,7 @@ INSERT INTO event_participants
 )
 SELECT
   id,
-  NOW() - INTERVAL '1 hour 30 minutes',
+  pg_temp.bkk_day(-1, '11:00') - INTERVAL '1 hour 30 minutes',
   NULL,
   NULL,
   '22222222-2222-2222-2222-222222222222'::uuid,
@@ -409,8 +414,8 @@ FROM user_111_events_with_rn WHERE rn IN (1, 2, 3, 4)
 UNION ALL
 SELECT
   id,
-  NOW() - INTERVAL '1 hour 30 minutes',
-  NOW() - INTERVAL '1 hour 29 minutes',
+  pg_temp.bkk_day(-1, '11:00') - INTERVAL '1 hour 30 minutes',
+  pg_temp.bkk_day(-1, '11:00') - INTERVAL '1 hour 29 minutes',
   'user 555 (ธนกร) joined',
   '55555555-5555-5555-5555-555555555555'::uuid,
   'faculty of engineering',
@@ -420,7 +425,7 @@ FROM user_111_events_with_rn WHERE rn IN (1, 2, 3, 4)
 UNION ALL
 SELECT
   id,
-  NOW() - INTERVAL '1 hour 55 minutes',
+  pg_temp.bkk_day(-1, '11:00') - INTERVAL '1 hour 55 minutes',
   NULL,
   NULL,
   '44444444-4444-4444-4444-444444444444'::uuid,
@@ -431,7 +436,7 @@ FROM user_111_events_with_rn WHERE rn IN (5, 6, 7)
 UNION ALL
 SELECT
   id,
-  NOW() - INTERVAL '47 minutes',
+  pg_temp.bkk_day(0, '12:00') - INTERVAL '47 minutes',
   NULL,
   NULL,
   '22222222-2222-2222-2222-222222222222'::uuid,
@@ -442,8 +447,8 @@ FROM user_111_events_with_rn WHERE rn IN (8, 9, 10, 11)
 UNION ALL
 SELECT
   id,
-  NOW() - INTERVAL '47 minutes',
-  NOW() - INTERVAL '45 minutes',
+  pg_temp.bkk_day(0, '12:00') - INTERVAL '47 minutes',
+  pg_temp.bkk_day(0, '12:00') - INTERVAL '45 minutes',
   'user 444 (อรทัย) joined',
   '44444444-4444-4444-4444-444444444444'::uuid,
   'faculty of political science',
@@ -453,8 +458,8 @@ FROM user_111_events_with_rn WHERE rn IN (8, 9, 10, 11)
 UNION ALL
 SELECT
   id,
-  NOW() - INTERVAL '59 minutes',
-  NOW() - INTERVAL '55 minutes',
+  pg_temp.bkk_day(0, '12:00') - INTERVAL '59 minutes',
+  pg_temp.bkk_day(0, '12:00') - INTERVAL '55 minutes',
   'user 555 (ธนกร) joined',
   '55555555-5555-5555-5555-555555555555'::uuid,
   'faculty of engineering',
@@ -464,7 +469,7 @@ FROM user_111_events_with_rn WHERE rn IN (8, 9, 10, 11)
 UNION ALL
 SELECT
   id,
-  NOW() - INTERVAL '2 minutes',
+  pg_temp.bkk_day(0, '12:00') - INTERVAL '2 minutes',
   NULL,
   NULL,
   '33333333-3333-3333-3333-333333333333'::uuid,
@@ -545,8 +550,8 @@ VALUES (
   'GraphQL Dashboard Validation Event',
   'QA Automation Team',
   'Dataset-heavy event for validating dashboard-ready GraphQL response',
-  DATE_TRUNC('hour', NOW()) - INTERVAL '6 hours',
-  DATE_TRUNC('hour', NOW()) + INTERVAL '2 hours',
+  pg_temp.bkk_day(0, '14:00') - INTERVAL '6 hours',
+  pg_temp.bkk_day(0, '14:00') + INTERVAL '2 hours',
   'Data Lab Hall',
   POINT(100.5200, 13.7400),
   'ALL',
@@ -568,26 +573,26 @@ VALUES
   (
     'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
     'Check-in Wave 1',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '4 hours',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '3 hours'
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '4 hours',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '3 hours'
   ),
   (
     'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
     'Check-in Wave 2',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '3 hours',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '2 hours'
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '3 hours',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '2 hours'
   ),
   (
     'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
     'Check-in Wave 3',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '2 hours',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '1 hour'
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '2 hours',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '1 hour'
   ),
   (
     'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
     'Final Check-in',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '1 hour',
-    DATE_TRUNC('hour', NOW())
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '1 hour',
+    pg_temp.bkk_day(0, '14:00')
   )
 ON CONFLICT (event_id, start_time, end_time) DO NOTHING;
 
@@ -604,7 +609,7 @@ INSERT INTO event_participants (
 VALUES
   (
     'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '4 hours' + INTERVAL '5 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '4 hours' + INTERVAL '5 minutes',
     NULL,
     NULL,
     '66666666-6666-6666-6666-666666666666',
@@ -614,8 +619,8 @@ VALUES
   ),
   (
     'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '4 hours' + INTERVAL '22 minutes',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '4 hours' + INTERVAL '25 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '4 hours' + INTERVAL '22 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '4 hours' + INTERVAL '25 minutes',
     'Joined from pre-registered queue',
     '77777777-7777-7777-7777-777777777777',
     'Engineering Operations',
@@ -624,7 +629,7 @@ VALUES
   ),
   (
     'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '3 hours' + INTERVAL '7 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '3 hours' + INTERVAL '7 minutes',
     NULL,
     NULL,
     '88888888-8888-8888-8888-888888888888',
@@ -634,7 +639,7 @@ VALUES
   ),
   (
     'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '3 hours' + INTERVAL '28 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '3 hours' + INTERVAL '28 minutes',
     NULL,
     NULL,
     '99999999-9999-9999-9999-999999999999',
@@ -644,8 +649,8 @@ VALUES
   ),
   (
     'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '2 hours' + INTERVAL '4 minutes',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '2 hours' + INTERVAL '6 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '2 hours' + INTERVAL '4 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '2 hours' + INTERVAL '6 minutes',
     'Arrived with team',
     'abababab-abab-abab-abab-abababababab',
     'Research Hub',
@@ -654,7 +659,7 @@ VALUES
   ),
   (
     'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '2 hours' + INTERVAL '16 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '2 hours' + INTERVAL '16 minutes',
     NULL,
     NULL,
     'bcbcbcbc-bcbc-bcbc-bcbc-bcbcbcbcbcbc',
@@ -664,7 +669,7 @@ VALUES
   ),
   (
     'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '1 hour' + INTERVAL '3 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '1 hour' + INTERVAL '3 minutes',
     NULL,
     NULL,
     'cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd',
@@ -674,8 +679,8 @@ VALUES
   ),
   (
     'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '1 hour' + INTERVAL '19 minutes',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '1 hour' + INTERVAL '23 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '1 hour' + INTERVAL '19 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '1 hour' + INTERVAL '23 minutes',
     'Checked in after traffic delay',
     'dededede-dede-dede-dede-dededededede',
     'External Partner',
@@ -684,7 +689,7 @@ VALUES
   ),
   (
     'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '1 hour' + INTERVAL '44 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '1 hour' + INTERVAL '44 minutes',
     NULL,
     NULL,
     'efefefef-efef-efef-efef-efefefefefef',
@@ -694,7 +699,7 @@ VALUES
   ),
   (
     'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
-    DATE_TRUNC('hour', NOW()) + INTERVAL '6 minutes',
+    pg_temp.bkk_day(0, '14:00') + INTERVAL '6 minutes',
     NULL,
     NULL,
     '22222222-2222-2222-2222-222222222222',
@@ -704,7 +709,7 @@ VALUES
   ),
   (
     'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
-    DATE_TRUNC('hour', NOW()) + INTERVAL '12 minutes',
+    pg_temp.bkk_day(0, '14:00') + INTERVAL '12 minutes',
     NULL,
     NULL,
     '33333333-3333-3333-3333-333333333333',
@@ -714,7 +719,7 @@ VALUES
   ),
   (
     'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
-    DATE_TRUNC('hour', NOW()) + INTERVAL '18 minutes',
+    pg_temp.bkk_day(0, '14:00') + INTERVAL '18 minutes',
     NULL,
     NULL,
     '44444444-4444-4444-4444-444444444444',
@@ -760,8 +765,8 @@ VALUES (
   'Whitelist Dashboard Validation Event',
   'QA Automation Team',
   'Dataset for validating totalEligible on WHITELIST events',
-  DATE_TRUNC('hour', NOW()) - INTERVAL '3 hours',
-  DATE_TRUNC('hour', NOW()) + INTERVAL '1 hour',
+  pg_temp.bkk_day(0, '14:00') - INTERVAL '3 hours',
+  pg_temp.bkk_day(0, '14:00') + INTERVAL '1 hour',
   'Secure Briefing Room',
   POINT(100.5300, 13.7500),
   'WHITELIST',
@@ -805,14 +810,14 @@ VALUES
   (
     'ffffffff-ffff-ffff-ffff-ffffffffffff',
     'Briefing Check-in',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '3 hours',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '2 hours'
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '3 hours',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '2 hours'
   ),
   (
     'ffffffff-ffff-ffff-ffff-ffffffffffff',
     'Closed Session',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '2 hours',
-    DATE_TRUNC('hour', NOW())
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '2 hours',
+    pg_temp.bkk_day(0, '14:00')
   )
 ON CONFLICT (event_id, start_time, end_time) DO NOTHING;
 
@@ -837,7 +842,7 @@ INSERT INTO event_participants (
 VALUES
   (
     'ffffffff-ffff-ffff-ffff-ffffffffffff',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '3 hours' + INTERVAL '8 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '3 hours' + INTERVAL '8 minutes',
     NULL,
     NULL,
     'f1f1f1f1-f1f1-f1f1-f1f1-f1f1f1f1f1f1',
@@ -847,8 +852,8 @@ VALUES
   ),
   (
     'ffffffff-ffff-ffff-ffff-ffffffffffff',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '2 hours' + INTERVAL '12 minutes',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '2 hours' + INTERVAL '14 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '2 hours' + INTERVAL '12 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '2 hours' + INTERVAL '14 minutes',
     'Checked in with team',
     'f2f2f2f2-f2f2-f2f2-f2f2-f2f2f2f2f2f2',
     'Engineering Faculty',
@@ -857,7 +862,7 @@ VALUES
   ),
   (
     'ffffffff-ffff-ffff-ffff-ffffffffffff',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '2 hours' + INTERVAL '35 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '2 hours' + INTERVAL '35 minutes',
     NULL,
     NULL,
     'f4f4f4f4-f4f4-f4f4-f4f4-f4f4f4f4f4f4',
@@ -867,7 +872,7 @@ VALUES
   ),
   (
     'ffffffff-ffff-ffff-ffff-ffffffffffff',
-    DATE_TRUNC('hour', NOW()) - INTERVAL '1 hour' + INTERVAL '4 minutes',
+    pg_temp.bkk_day(0, '14:00') - INTERVAL '1 hour' + INTERVAL '4 minutes',
     NULL,
     NULL,
     '22222222-2222-2222-2222-222222222222',
@@ -899,9 +904,9 @@ ON CONFLICT (event_id, participant_id) DO NOTHING;
 --   'Board Office'         studentCount=0 staffCount=2 totalCount=2
 --
 -- timeSeriesStats buckets (Asia/Bangkok, 1h granularity):
---   NOW-3h bucket: 1 student, 0 staff, 1 total
---   NOW-2h bucket: 1 student, 1 staff, 2 total
---   NOW-1h bucket: 0 student, 1 staff, 1 total
+--   14:00-3h bucket: 1 student, 0 staff, 1 total
+--   14:00-2h bucket: 1 student, 1 staff, 2 total
+--   14:00-1h bucket: 0 student, 1 staff, 1 total
 
 
 
@@ -921,8 +926,8 @@ VALUES
     'Event abc with whitelist system',
     'abc org',
     NULL,
-    NOW() - INTERVAL '2 hours',
-    NOW() + INTERVAL '5 hours',
+    pg_temp.bkk_day(0, '00:00'),
+    pg_temp.bkk_day(0, '23:59'),
     'location of abc',
     POINT(10, 50),
     'WHITELIST'::attendence_type,
@@ -935,8 +940,8 @@ VALUES
     'Event jjjj with whitelist system',  
     'jjjj',
     'nothing',
-    NOW() - INTERVAL '1 hour',
-    NOW() + INTERVAL '4 hours',
+    pg_temp.bkk_day(0, '00:00'),
+    pg_temp.bkk_day(0, '23:59'),
     'location of jjjj',
     POINT(0, 3.33),
     'WHITELIST'::attendence_type,
@@ -979,26 +984,26 @@ VALUES
   (
     '5d7fbc22-ac19-4c70-95ab-6f7cf1056867'::uuid, 
     'slot1',
-    NOW() - INTERVAL '2 hours',
-    NOW() + INTERVAL '1 hour'
+    pg_temp.bkk_day(0, '12:00') - INTERVAL '2 hours',
+    pg_temp.bkk_day(0, '12:00') + INTERVAL '1 hour'
   ),
   (
     '5d7fbc22-ac19-4c70-95ab-6f7cf1056867'::uuid, 
     'slot2',
-    NOW() + INTERVAL '1 hour',
-    NOW() + INTERVAL '5 hours'
+    pg_temp.bkk_day(0, '12:00') + INTERVAL '1 hour',
+    pg_temp.bkk_day(0, '12:00') + INTERVAL '5 hours'
   ),
   (
     '40ae65ef-9b95-4031-ab00-257ab7cbdf70'::uuid,
     'slot1',
-    NOW() - INTERVAL '1 hour',
-    NOW() + INTERVAL '2 hours'
+    pg_temp.bkk_day(0, '12:00') - INTERVAL '1 hour',
+    pg_temp.bkk_day(0, '12:00') + INTERVAL '2 hours'
   ),
   (
     '40ae65ef-9b95-4031-ab00-257ab7cbdf70'::uuid,
     'slot2',
-    NOW() + INTERVAL '2 hours',
-    NOW() + INTERVAL '4 hours'   
+    pg_temp.bkk_day(0, '12:00') + INTERVAL '2 hours',
+    pg_temp.bkk_day(0, '12:00') + INTERVAL '4 hours'   
   );
 
 
