@@ -11,10 +11,18 @@ import (
 )
 
 type UserService interface {
-	GetUserByRefId(refIdStr string, ctx context.Context) (*dtoRes.GetUserByRefIdRes, *response.APIError)
+	GetUserByRefId(callerID string, refIdStr string, ctx context.Context) (*dtoRes.GetUserByRefIdRes, *response.APIError)
 }
 
-func (s *service) GetUserByRefId(refIdStr string, ctx context.Context) (*dtoRes.GetUserByRefIdRes, *response.APIError) {
+func errViewOtherUser() *response.APIError {
+	return &response.APIError{
+		Code:    response.ErrForbidden,
+		Status:  403,
+		Message: "You can only view your own profile",
+	}
+}
+
+func (s *service) GetUserByRefId(callerID string, refIdStr string, ctx context.Context) (*dtoRes.GetUserByRefIdRes, *response.APIError) {
 	refId, err := strconv.ParseUint(refIdStr, 10, 64)
 	if err != nil {
 		return nil, &response.APIError{
@@ -27,11 +35,7 @@ func (s *service) GetUserByRefId(refIdStr string, ctx context.Context) (*dtoRes.
 	user, err := s.repo.Auth.GetUserByRefId(refId, ctx)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, &response.APIError{
-				Code:    response.ErrNotFound,
-				Status:  404,
-				Message: "User not found",
-			}
+			return nil, errViewOtherUser()
 		}
 
 		return nil, &response.APIError{
@@ -39,6 +43,10 @@ func (s *service) GetUserByRefId(refIdStr string, ctx context.Context) (*dtoRes.
 			Status:  500,
 			Message: "Internal DB error",
 		}
+	}
+
+	if !isOwnProfile(callerID, user.ID.String()) {
+		return nil, errViewOtherUser()
 	}
 
 	return &dtoRes.GetUserByRefIdRes{
@@ -53,4 +61,8 @@ func (s *service) GetUserByRefId(refIdStr string, ctx context.Context) (*dtoRes.
 		TitleEN:       user.TitleEN,
 		FacultyNameEN: user.FacultyNameEN,
 	}, nil
+}
+
+func isOwnProfile(callerID string, targetID string) bool {
+	return callerID != "" && callerID == targetID
 }

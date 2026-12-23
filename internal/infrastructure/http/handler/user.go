@@ -11,9 +11,13 @@ type UserHandler interface {
 }
 
 func (h *Handler) GetUserByRefId(c *fiber.Ctx) error {
+	callerID, ok := c.Locals("user_id").(string)
+	if !ok {
+		return response.SendError(c, 500, response.ErrInternalError, "Failed to assert user_id as a string")
+	}
 	refIdStr := c.Params("ref_id")
 
-	user, err := h.Service.User.GetUserByRefId(refIdStr, c.UserContext())
+	user, err := h.Service.User.GetUserByRefId(callerID, refIdStr, c.UserContext())
 	if err != nil {
 		return response.SendError(c, err.Status, err.Code, err.Message)
 	}
