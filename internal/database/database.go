@@ -1,12 +1,17 @@
 package database
 
 import (
+	"context"
 	"fmt"
+	"io"
+	stdlog "log"
+	"os"
 	"time"
 
 	"github.com/rs/zerolog/log"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	gormlogger "gorm.io/gorm/logger"
 	"gorm.io/gorm/schema"
 
 	"github.com/cunex-club/quickattend-backend/internal/config"
@@ -14,15 +19,29 @@ import (
 
 var logger = log.With().Str("module", "database").Logger()
 
-func Connect(config config.DatabaseConfig) (*gorm.DB, error) {
+func dropQueryParams(_ context.Context, sql string, _ ...interface{}) (string, []interface{}) {
+	return sql, nil
+}
 
-	// TODO: Change GORM to preferred library
+func newGormLogger(out io.Writer) gormlogger.Interface {
+	gormlogger.RecorderParamsFilter = dropQueryParams
+	return gormlogger.New(stdlog.New(out, "\r\n", stdlog.LstdFlags), gormlogger.Config{
+		SlowThreshold:             200 * time.Millisecond,
+		LogLevel:                  gormlogger.Warn,
+		IgnoreRecordNotFoundError: true,
+		ParameterizedQueries:      true,
+		Colorful:                  false,
+	})
+}
+
+func Connect(config config.DatabaseConfig) (*gorm.DB, error) {
 	dsn := fmt.Sprintf(
 		"host=%s user=%s password=%s dbname=%s port=%d sslmode=%s TimeZone=Asia/Bangkok",
 		config.Host, config.User, config.Password, config.Name, config.Port, config.SSLMode)
 
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
 		NamingStrategy: schema.NamingStrategy{TablePrefix: config.Schema + "."},
+		Logger:         newGormLogger(os.Stdout),
 	})
 	if err != nil {
 		logger.Error().Err(err).Msg("Failed to connect to database")
