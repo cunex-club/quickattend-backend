@@ -298,7 +298,7 @@ func (r *repository) GetMyEvents(args *GetEventsArguments) (*[]entity.GetEventsQ
 
 	var results []entity.GetEventsQueryResult
 	errGetEvents := query.
-		Order("e.id").
+		Order("e.start_time, e.id").
 		Scan(&results).Error
 
 	if errGetEvents != nil {
